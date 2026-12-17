@@ -1,3 +1,5 @@
+from django.core.exceptions import ValidationError
+from django.core.validators import MinValueValidator
 from django.db import models
 from django.contrib.auth import get_user_model
 from apps.accounts.models import Department
@@ -67,7 +69,7 @@ class Assignment(models.Model):
     description = models.TextField()
     file = models.FileField(upload_to='assignments/', null=True, blank=True)
     due_date = models.DateTimeField()
-    total_marks = models.IntegerField(default=100)
+    total_marks = models.IntegerField(default=100, validators=[MinValueValidator(1)])
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='draft')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -75,37 +77,55 @@ class Assignment(models.Model):
     def __str__(self):
         return f"{self.subject.code} - {self.title}"
 
+# Lowest percentage needed for each letter grade, checked from the top down.
+GRADE_BANDS = (
+    (90, 'A'),
+    (80, 'B+'),
+    (70, 'B'),
+    (60, 'C+'),
+    (50, 'C'),
+    (40, 'D'),
+)
+
+
+def letter_grade_for(percentage):
+    """Return the letter grade for a percentage between 0 and 100."""
+    for minimum, letter in GRADE_BANDS:
+        if percentage >= minimum:
+            return letter
+    return 'F'
+
+
 class Grade(models.Model):
     student = models.ForeignKey('students.StudentProfile', on_delete=models.CASCADE, related_name='grades')
     subject = models.ForeignKey('students.Subject', on_delete=models.CASCADE)
     assignment = models.ForeignKey(Assignment, on_delete=models.CASCADE, null=True, blank=True)
     exam_type = models.CharField(max_length=50)
-    marks_obtained = models.FloatField()
-    total_marks = models.IntegerField()
+    marks_obtained = models.FloatField(validators=[MinValueValidator(0)])
+    total_marks = models.IntegerField(validators=[MinValueValidator(1)])
     percentage = models.FloatField()
     grade_letter = models.CharField(max_length=2)
     remarks = models.TextField(blank=True)
     uploaded_by = models.ForeignKey(TeacherProfile, on_delete=models.SET_NULL, null=True)
     uploaded_at = models.DateTimeField(auto_now_add=True)
-    
+
+    def clean(self):
+        super().clean()
+        if self.total_marks is not None and self.total_marks <= 0:
+            raise ValidationError({'total_marks': 'Total marks must be greater than 0.'})
+        if self.marks_obtained is not None and self.total_marks:
+            if self.marks_obtained < 0:
+                raise ValidationError({'marks_obtained': 'Marks cannot be negative.'})
+            if self.marks_obtained > self.total_marks:
+                raise ValidationError({'marks_obtained': 'Marks cannot be more than the total marks.'})
+
     def save(self, *args, **kwargs):
+        # Never store an impossible grade, even if a caller skipped form validation.
+        self.clean()
         self.percentage = (self.marks_obtained / self.total_marks) * 100
-        if self.percentage >= 90:
-            self.grade_letter = 'A'
-        elif self.percentage >= 80:
-            self.grade_letter = 'B+'
-        elif self.percentage >= 70:
-            self.grade_letter = 'B'
-        elif self.percentage >= 60:
-            self.grade_letter = 'C+'
-        elif self.percentage >= 50:
-            self.grade_letter = 'C'
-        elif self.percentage >= 40:
-            self.grade_letter = 'D'
-        else:
-            self.grade_letter = 'F'
+        self.grade_letter = letter_grade_for(self.percentage)
         super().save(*args, **kwargs)
-    
+
     def __str__(self):
         return f"{self.student} - {self.subject} - {self.grade_letter}"
 
