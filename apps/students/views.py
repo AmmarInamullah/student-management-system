@@ -1,24 +1,17 @@
 from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth.decorators import login_required
 from django.contrib import messages
 from django.db.models import Avg, Count, Sum
 from django.utils import timezone
+from apps.accounts.decorators import missing_profile, role_required
+
 from .models import StudentProfile, Enrollment, Subject
 from apps.teachers.models import Grade, Assignment, Attendance
 
-@login_required
+@role_required('student')
 def student_dashboard(request):
-    # Check if user is a student
-    if request.user.user_type != 'student':
-        messages.error(request, 'Access denied. Student only area.')
-        return redirect('dashboard_redirect')
-    
-    # Get student profile
-    try:
-        student_profile = request.user.student_profile
-    except:
-        messages.error(request, 'Student profile not found. Please contact admin.')
-        return redirect('dashboard_redirect')
+    student_profile = getattr(request.user, 'student_profile', None)
+    if student_profile is None:
+        return missing_profile(request, 'student')
     
     # Get current enrollments
     enrollments = Enrollment.objects.filter(
@@ -31,8 +24,8 @@ def student_dashboard(request):
         student=student_profile
     ).select_related('subject', 'assignment')
     
-    # Calculate GPA (average of all grades)
-    gpa = grades.aggregate(avg=Avg('percentage'))['avg']
+    # Average percentage across all grades (not a GPA: there is no grade-point scale)
+    average_percentage = grades.aggregate(avg=Avg('percentage'))['avg']
     
     # Get attendance summary
     attendance_total = Attendance.objects.filter(student=student_profile).count()
@@ -67,7 +60,7 @@ def student_dashboard(request):
         'enrollment_count': enrollments.count(),
         'grades': grades,
         'grades_count': grades.count(),
-        'gpa': round(gpa, 2) if gpa else 'N/A',
+        'average_percentage': round(average_percentage, 2) if average_percentage is not None else 'N/A',
         'attendance_rate': round(attendance_rate, 1),
         'pending_assignments': pending_assignments,
         'pending_count': pending_assignments.count(),
@@ -76,13 +69,11 @@ def student_dashboard(request):
     
     return render(request, 'students/dashboard.html', context)
 
-@login_required
+@role_required('student')
 def view_grades(request):
-    if request.user.user_type != 'student':
-        messages.error(request, 'Access denied.')
-        return redirect('dashboard_redirect')
-    
-    student_profile = request.user.student_profile
+    student_profile = getattr(request.user, 'student_profile', None)
+    if student_profile is None:
+        return missing_profile(request, 'student')
     grades = Grade.objects.filter(
         student=student_profile
     ).select_related('subject', 'assignment').order_by('-uploaded_at')
@@ -100,13 +91,11 @@ def view_grades(request):
     }
     return render(request, 'students/grades.html', context)
 
-@login_required
+@role_required('student')
 def view_attendance(request):
-    if request.user.user_type != 'student':
-        messages.error(request, 'Access denied.')
-        return redirect('dashboard_redirect')
-    
-    student_profile = request.user.student_profile
+    student_profile = getattr(request.user, 'student_profile', None)
+    if student_profile is None:
+        return missing_profile(request, 'student')
     attendance_records = Attendance.objects.filter(
         student=student_profile
     ).select_related('subject').order_by('-date')[:30]
