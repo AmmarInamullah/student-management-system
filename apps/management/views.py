@@ -1,17 +1,13 @@
 from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth.decorators import login_required
+from apps.accounts.decorators import role_required
 from django.contrib import messages
 from django.db.models import Q, Sum, Avg, Count
 from django.utils import timezone
 from apps.accounts.models import User, Department
 from apps.students.models import StudentProfile, Subject, Enrollment
 from apps.teachers.models import TeacherProfile, Salary, Grade
-@login_required
+@role_required('management')
 def management_dashboard(request):
-    if request.user.user_type != 'management':
-        messages.error(request, 'Access denied.')
-        return redirect('dashboard_redirect')
-    
     # Statistics
     total_students = StudentProfile.objects.count()
     total_teachers = TeacherProfile.objects.count()
@@ -44,12 +40,8 @@ def management_dashboard(request):
     
     return render(request, 'management/dashboard.html', context)
 
-@login_required
+@role_required('management')
 def manage_students(request):
-    if request.user.user_type != 'management':
-        messages.error(request, 'Access denied.')
-        return redirect('dashboard_redirect')
-    
     students = StudentProfile.objects.select_related('user', 'department').all()
     
     # Search functionality
@@ -67,12 +59,8 @@ def manage_students(request):
     }
     return render(request, 'management/students.html', context)
 
-@login_required
+@role_required('management')
 def manage_teachers(request):
-    if request.user.user_type != 'management':
-        messages.error(request, 'Access denied.')
-        return redirect('dashboard_redirect')
-    
     teachers = TeacherProfile.objects.select_related('user', 'department').all()
     
     context = {
