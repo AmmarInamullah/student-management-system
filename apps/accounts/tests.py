@@ -141,6 +141,11 @@ class SeedDemoTests(TestCase):
                 self.assertEqual(self.client.get(reverse(dashboard)).status_code, 200)
                 self.client.logout()
 
+    def test_demo_admin_can_open_django_admin(self):
+        call_command('seed_demo', stdout=StringIO())
+        self.client.login(username='admin', password='demo-pass-2026')
+        self.assertEqual(self.client.get('/admin/').status_code, 200)
+
     def test_running_twice_is_refused(self):
         call_command('seed_demo', stdout=StringIO())
         with self.assertRaises(CommandError):

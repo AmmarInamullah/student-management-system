@@ -3,7 +3,7 @@
     python manage.py seed_demo
 
 Demo logins (all share the password printed at the end):
-    admin    - management dashboard
+    admin    - management dashboard and the Django admin site (/admin/)
     teacher  - teacher dashboard
     student  - student dashboard
 """
@@ -36,7 +36,11 @@ class Command(BaseCommand):
         if User.objects.filter(username__in=['admin', 'teacher', 'student']).exists():
             raise CommandError('Demo data already exists. Delete db.sqlite3 and run migrate to start fresh.')
 
-        make_management('admin', first_name='Amina', last_name='Khan', password=DEMO_PASSWORD)
+        admin = make_management('admin', first_name='Amina', last_name='Khan', password=DEMO_PASSWORD)
+        # The demo admin can also open the Django admin site at /admin/ to add or edit records.
+        admin.is_staff = True
+        admin.is_superuser = True
+        admin.save(update_fields=['is_staff', 'is_superuser'])
         teacher = make_teacher('teacher', teacher_id='T-001', first_name='Daniel',
                                last_name='Wong', password=DEMO_PASSWORD)
         students = [
