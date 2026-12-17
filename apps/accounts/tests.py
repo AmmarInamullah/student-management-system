@@ -1,3 +1,6 @@
+from io import StringIO
+
+from django.core.management import CommandError, call_command
 from django.test import TestCase
 from django.urls import reverse
 
@@ -123,3 +126,22 @@ class MissingProfileTests(TestCase):
         self.client.force_login(user)
         response = self.client.get(reverse('student_grades'))
         self.assertRedirects(response, reverse('login'))
+
+
+class SeedDemoTests(TestCase):
+    def test_demo_data_lets_every_role_log_in(self):
+        call_command('seed_demo', stdout=StringIO())
+        for username, dashboard in [('admin', 'management_dashboard'),
+                                    ('teacher', 'teacher_dashboard'),
+                                    ('student', 'student_dashboard')]:
+            with self.subTest(username=username):
+                response = self.client.post(reverse('login'),
+                                            {'username': username, 'password': 'demo-pass-2026'})
+                self.assertRedirects(response, reverse(dashboard))
+                self.assertEqual(self.client.get(reverse(dashboard)).status_code, 200)
+                self.client.logout()
+
+    def test_running_twice_is_refused(self):
+        call_command('seed_demo', stdout=StringIO())
+        with self.assertRaises(CommandError):
+            call_command('seed_demo', stdout=StringIO())
