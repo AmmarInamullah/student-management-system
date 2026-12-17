@@ -2,19 +2,56 @@
 Django settings for student_management project.
 """
 
-from pathlib import Path
 import os
+from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
+
+try:
+    from dotenv import load_dotenv
+except ImportError:  # python-dotenv is optional; plain environment variables also work
+    load_dotenv = None
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-**%m_(3)yq-((060ina@63qcvgdzi+p+g7pr_pt-_2wq*8fwqj'
+if load_dotenv is not None:
+    load_dotenv(BASE_DIR / '.env')
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
 
-ALLOWED_HOSTS = []
+def env_bool(name, default=False):
+    return os.environ.get(name, str(default)).strip().lower() in {'1', 'true', 'yes', 'on'}
+
+
+def env_list(name, default=''):
+    return [item.strip() for item in os.environ.get(name, default).split(',') if item.strip()]
+
+
+# Debug mode is OFF unless DJANGO_DEBUG=true is set (for local development only).
+DEBUG = env_bool('DJANGO_DEBUG', default=False)
+
+# The secret key always comes from the environment. A throwaway key is allowed
+# only in debug mode so the project runs out of the box on a laptop.
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY')
+if not SECRET_KEY:
+    if DEBUG:
+        SECRET_KEY = 'django-insecure-local-development-only'
+    else:
+        raise ImproperlyConfigured(
+            'DJANGO_SECRET_KEY is not set. Copy .env.example to .env and add a key, '
+            'or set DJANGO_DEBUG=true for local development.'
+        )
+
+ALLOWED_HOSTS = env_list(
+    'DJANGO_ALLOWED_HOSTS',
+    default='localhost,127.0.0.1' if DEBUG else '',
+)
+CSRF_TRUSTED_ORIGINS = env_list('DJANGO_CSRF_TRUSTED_ORIGINS')
+
+# Send session and CSRF cookies over HTTPS only when not in debug mode.
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+SESSION_COOKIE_HTTPONLY = True
 
 # Application definition
 INSTALLED_APPS = [
@@ -47,7 +84,7 @@ ROOT_URLCONF = 'student_management.urls'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [BASE_DIR / 'templates'],  # ADD THIS
+        'DIRS': [BASE_DIR / 'templates'],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
@@ -70,7 +107,7 @@ DATABASES = {
     }
 }
 
-# Custom User Model - ADD THIS
+# Custom user model
 AUTH_USER_MODEL = 'accounts.User'
 
 # Password validation
@@ -97,14 +134,14 @@ USE_TZ = True
 
 # Static files (CSS, JavaScript, Images)
 STATIC_URL = 'static/'
-STATICFILES_DIRS = [BASE_DIR / 'static']  # ADD THIS
-STATIC_ROOT = BASE_DIR / 'staticfiles'  # ADD THIS for production
+STATICFILES_DIRS = [BASE_DIR / 'static']
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
-# Media files (Uploaded files) - ADD THESE
+# Media files (uploaded files)
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
-# Login/Logout URLs - ADD THESE
+# Login and logout redirects
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'dashboard_redirect'
 LOGOUT_REDIRECT_URL = 'login'

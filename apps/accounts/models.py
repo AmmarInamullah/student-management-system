@@ -1,6 +1,6 @@
 from django.contrib.auth.models import AbstractUser
 from django.db import models
-from django.utils import timezone
+
 
 class User(AbstractUser):
     USER_TYPES = (
@@ -8,7 +8,7 @@ class User(AbstractUser):
         ('teacher', 'Teacher'),
         ('management', 'Management'),
     )
-    
+
     user_type = models.CharField(max_length=20, choices=USER_TYPES, default='student')
     phone_number = models.CharField(max_length=15, blank=True)
     address = models.TextField(blank=True)
@@ -26,14 +26,14 @@ class Department(models.Model):
     code = models.CharField(max_length=10, unique=True)
     description = models.TextField(blank=True)
     head_of_department = models.ForeignKey(
-        'teachers.TeacherProfile', 
-        on_delete=models.SET_NULL, 
-        null=True, 
+        'teachers.TeacherProfile',
+        on_delete=models.SET_NULL,
+        null=True,
         blank=True,
         related_name='headed_departments'  # ADD THIS LINE
     )
     created_at = models.DateTimeField(auto_now_add=True)
-    
+
     def __str__(self):
         return self.name
 
@@ -42,7 +42,7 @@ class AcademicYear(models.Model):
     start_date = models.DateField()
     end_date = models.DateField()
     is_current = models.BooleanField(default=False)
-    
+
     def __str__(self):
         return self.year
 
@@ -52,12 +52,12 @@ class Semester(models.Model):
         ('spring', 'Spring'),
         ('summer', 'Summer'),
     )
-    
+
     academic_year = models.ForeignKey(AcademicYear, on_delete=models.CASCADE)
     semester_type = models.CharField(max_length=20, choices=SEMESTER_TYPES)
     start_date = models.DateField()
     end_date = models.DateField()
     is_current = models.BooleanField(default=False)
-    
+
     def __str__(self):
         return f"{self.academic_year} - {self.get_semester_type_display()}"

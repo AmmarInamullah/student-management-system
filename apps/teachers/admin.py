@@ -1,5 +1,7 @@
 from django.contrib import admin
-from .models import TeacherProfile, Salary, Assignment, Grade, Attendance
+
+from .models import Assignment, Attendance, Grade, Salary, TeacherProfile
+
 
 class TeacherProfileAdmin(admin.ModelAdmin):
     list_display = ('teacher_id', 'user', 'department', 'employment_type')

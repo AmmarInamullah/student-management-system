@@ -32,8 +32,8 @@
     <div class="col-md-3 mb-3">
         <div class="stat-card text-center">
             <i class="fas fa-chart-line fa-2x text-success"></i>
-            <h3>{{ gpa }}</h3>
-            <p class="text-muted mb-0">Current GPA</p>
+            <h3>{{ average_percentage }}{% if average_percentage != 'N/A' %}%{% endif %}</h3>
+            <p class="text-muted mb-0">Average Score</p>
         </div>
     </div>
     <div class="col-md-3 mb-3">
