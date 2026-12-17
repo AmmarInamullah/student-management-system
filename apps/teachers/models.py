@@ -1,7 +1,8 @@
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
-from django.contrib.auth import get_user_model
+
 from apps.accounts.models import Department
 
 User = get_user_model()
@@ -12,7 +13,7 @@ class TeacherProfile(models.Model):
         ('part_time', 'Part Time'),
         ('contract', 'Contract'),
     )
-    
+
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='teacher_profile')
     teacher_id = models.CharField(max_length=20, unique=True)
     department = models.ForeignKey(Department, on_delete=models.SET_NULL, null=True)
@@ -21,7 +22,7 @@ class TeacherProfile(models.Model):
     specialization = models.CharField(max_length=200)
     joining_date = models.DateField()
     subjects_taught = models.ManyToManyField('students.Subject', related_name='teachers', blank=True)
-    
+
     def __str__(self):
         return f"{self.teacher_id} - {self.user.get_full_name()}"
 
@@ -31,7 +32,7 @@ class Salary(models.Model):
         ('paid', 'Paid'),
         ('late', 'Late'),
     )
-    
+
     teacher = models.ForeignKey(TeacherProfile, on_delete=models.CASCADE, related_name='salaries')
     month = models.DateField()
     amount = models.DecimalField(max_digits=10, decimal_places=2)
@@ -44,17 +45,17 @@ class Salary(models.Model):
     remarks = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    
-    def save(self, *args, **kwargs):
-        self.net_amount = self.amount + self.bonus - self.deduction
-        super().save(*args, **kwargs)
-    
+
     class Meta:
         unique_together = ['teacher', 'month']
         ordering = ['-month']
-    
+
     def __str__(self):
         return f"{self.teacher} - {self.month.strftime('%B %Y')}"
+
+    def save(self, *args, **kwargs):
+        self.net_amount = self.amount + self.bonus - self.deduction
+        super().save(*args, **kwargs)
 
 class Assignment(models.Model):
     STATUS_CHOICES = (
@@ -62,7 +63,7 @@ class Assignment(models.Model):
         ('published', 'Published'),
         ('closed', 'Closed'),
     )
-    
+
     subject = models.ForeignKey('students.Subject', on_delete=models.CASCADE, related_name='assignments')
     teacher = models.ForeignKey(TeacherProfile, on_delete=models.CASCADE)
     title = models.CharField(max_length=200)
@@ -73,7 +74,7 @@ class Assignment(models.Model):
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='draft')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
-    
+
     def __str__(self):
         return f"{self.subject.code} - {self.title}"
 
@@ -109,6 +110,16 @@ class Grade(models.Model):
     uploaded_by = models.ForeignKey(TeacherProfile, on_delete=models.SET_NULL, null=True)
     uploaded_at = models.DateTimeField(auto_now_add=True)
 
+    def __str__(self):
+        return f"{self.student} - {self.subject} - {self.grade_letter}"
+
+    def save(self, *args, **kwargs):
+        # Never store an impossible grade, even if a caller skipped form validation.
+        self.clean()
+        self.percentage = (self.marks_obtained / self.total_marks) * 100
+        self.grade_letter = letter_grade_for(self.percentage)
+        super().save(*args, **kwargs)
+
     def clean(self):
         super().clean()
         if self.total_marks is not None and self.total_marks <= 0:
@@ -119,15 +130,6 @@ class Grade(models.Model):
             if self.marks_obtained > self.total_marks:
                 raise ValidationError({'marks_obtained': 'Marks cannot be more than the total marks.'})
 
-    def save(self, *args, **kwargs):
-        # Never store an impossible grade, even if a caller skipped form validation.
-        self.clean()
-        self.percentage = (self.marks_obtained / self.total_marks) * 100
-        self.grade_letter = letter_grade_for(self.percentage)
-        super().save(*args, **kwargs)
-
-    def __str__(self):
-        return f"{self.student} - {self.subject} - {self.grade_letter}"
 
 class Attendance(models.Model):
     student = models.ForeignKey('students.StudentProfile', on_delete=models.CASCADE, related_name='attendance')
@@ -137,9 +139,9 @@ class Attendance(models.Model):
     marked_by = models.ForeignKey(TeacherProfile, on_delete=models.SET_NULL, null=True)
     remarks = models.TextField(blank=True)
     marked_at = models.DateTimeField(auto_now_add=True)
-    
+
     class Meta:
         unique_together = ['student', 'subject', 'date']
-    
+
     def __str__(self):
         return f"{self.student} - {self.subject} - {self.date}"

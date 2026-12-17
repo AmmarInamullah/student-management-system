@@ -57,7 +57,7 @@ class Command(BaseCommand):
         graded = make_assignment(teacher, programming, title='Loops and Functions', total_marks=50)
         make_assignment(teacher, databases, title='SQL Joins Practice', total_marks=100)
 
-        for student, marks in zip(students, [46, 38.5, 27]):
+        for student, marks in zip(students, [46, 38.5, 27], strict=True):
             Grade.objects.create(student=student, subject=programming, assignment=graded,
                                  exam_type='Assignment', marks_obtained=marks,
                                  total_marks=graded.total_marks, uploaded_by=teacher)

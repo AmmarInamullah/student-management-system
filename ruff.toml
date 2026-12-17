@@ -1,0 +1,10 @@
+line-length = 120
+target-version = "py312"
+extend-exclude = ["*/migrations/*"]
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "DJ"]
+ignore = ["DJ001"]  # existing CharField(null=True) columns are kept as-is
+
+[lint.isort]
+known-first-party = ["apps", "student_management"]

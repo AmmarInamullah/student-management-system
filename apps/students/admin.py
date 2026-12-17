@@ -1,5 +1,7 @@
 from django.contrib import admin
-from .models import StudentProfile, Subject, Enrollment
+
+from .models import Enrollment, StudentProfile, Subject
+
 
 class StudentProfileAdmin(admin.ModelAdmin):
     list_display = ('student_id', 'user', 'department', 'year_level')
